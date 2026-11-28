@@ -1,0 +1,88 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --paper: #f7f4ec;
+  --ink: #1c1b18;
+  --rule: #d9d2c1;
+}
+
+html,
+body {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+body {
+  font-feature-settings: "tnum" 1, "lnum" 1;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Small caps label used for section headings and table headers. */
+.caps {
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #7a756a;
+  font-weight: 500;
+}
+
+.hairline {
+  border-color: var(--rule);
+}
+
+/* Evidence highlight: tint + underline in the section color; the superscript id carries identity. */
+mark.evidence {
+  color: inherit;
+  border-radius: 1px;
+  padding: 0 1px;
+  scroll-margin: 120px;
+  transition: outline-color 120ms;
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+}
+mark.evidence.is-focused {
+  outline-color: var(--ink);
+}
+mark.evidence sup {
+  font-family: var(--font-plex-mono), monospace;
+  font-size: 0.625rem;
+  font-weight: 600;
+  margin-left: 2px;
+  color: var(--ink);
+  vertical-align: super;
+}
+
+.kbd {
+  font-family: var(--font-plex-mono), monospace;
+  font-size: 0.625rem;
+  border: 1px solid var(--rule);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  padding: 0 4px;
+  color: #4a4740;
+  background: #fbf9f4;
+}
+
+@layer components {
+/* Inputs: hairline boxes, no rounded-card soup. */
+.field {
+  @apply w-full border border-rule bg-paper-card px-2 py-1 text-sm text-ink outline-none focus:border-ink;
+}
+.btn {
+  @apply inline-flex items-center gap-1.5 border border-ink px-3 py-1 text-sm font-medium text-ink hover:bg-ink hover:text-paper disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink;
+}
+.btn-quiet {
+  @apply inline-flex items-center gap-1.5 border border-rule px-2.5 py-1 text-sm text-ink-soft hover:border-ink hover:text-ink disabled:opacity-40;
+}
+
+table.ledger th {
+  @apply caps border-b border-rule-strong px-2 py-1.5 text-left font-medium;
+}
+table.ledger td {
+  @apply border-b border-rule px-2 py-1.5 align-top;
+}
+}

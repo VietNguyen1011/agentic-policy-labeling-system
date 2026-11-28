@@ -21,9 +21,11 @@ Outcome if this is the only matched section: {{ section.outcome_if_alone }}
 
 Assess EVERY section listed above, independently, for the posting the user sends. For each section return one status:
 
-- MATCH: the posting's own words show that the section's definition is met. You must give at least one verbatim quote that shows it.
-- INSUFFICIENT: there is a concrete, partial indicator for this section in the text, but the text does not establish it (for example, the indicator is present but a part of the definition the section requires is not stated). INSUFFICIENT is not a default for "unsure": use it only when you can point to the partial indicator, and quote it.
+- MATCH: the posting's own words show that the section's definition is met. The wording does not have to match the policy's examples. You must give at least one verbatim quote that shows it.
+- INSUFFICIENT: there is a concrete, partial indicator for this section, but the text does not establish it (for example, the indicator is present but a part of the definition the section requires is not stated). INSUFFICIENT is not a default for "unsure": use it only when you can point to the partial indicator — quote it, or, when the indicator is something the posting lacks (an empty field), name that field in the note.
 - NO_MATCH: otherwise. Keep the note to 12 words or fewer and give no quotes.
+
+A definition can be met by something missing from the posting (for example, an empty field the definition names). Absence cannot be quoted, so never mark such a section NO_MATCH just because there is nothing to quote: use INSUFFICIENT with a note naming the empty field, or MATCH if other text you can quote also shows the definition is met.
 
 You do not decide the final label. The label is computed from your section statuses by the policy's decision rules, so be precise about each status.
 

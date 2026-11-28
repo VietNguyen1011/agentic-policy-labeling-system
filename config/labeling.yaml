@@ -35,14 +35,18 @@ router:
   p_escalate: 0.5
 
 signals:
-  # Weights for the deterministic risk score (router only, never a label).
-  # Derived from fraud-rate lift on the dev split (see scripts/eda.py / RESULTS.md appendix).
+  # Weights for the deterministic risk score (router only, never a label), set from the
+  # fraud-rate lift on the dev split (results/eda.md): comp_pattern 4.1x, no_company_profile
+  # 3.7x, no_logo 3.3x, fee_terms 1.9x, contact_tokens 1.2x. messaging (0.2x) and money-handling
+  # (0.0x) terms carry no lift in EMSCAD but stay with small weights because they matter in
+  # production traffic (reshipping / messaging-app scams are under-represented in this dataset).
+  # A missing profile + missing logo alone (0.45) stays under the threshold, per guidance G3.
   weights:
-    contact_tokens: 0.10
-    messaging_terms: 0.25
-    fee_terms: 0.20
-    money_handling_terms: 0.20
-    comp_pattern: 0.25
-    no_company_profile: 0.20
-    no_logo: 0.15
+    comp_pattern: 0.30
+    no_company_profile: 0.25
+    no_logo: 0.20
+    fee_terms: 0.15
+    money_handling_terms: 0.10
+    contact_tokens: 0.05
+    messaging_terms: 0.05
   cap: 1.0

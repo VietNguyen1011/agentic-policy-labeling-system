@@ -168,14 +168,26 @@ def _fuzzy_in_text(raw: str, quote: str, cfg: EvidenceConfig) -> tuple[int, int,
         return None
     start = index_map[alignment.dest_start]
     end = index_map[alignment.dest_end - 1] + 1
-    # trim whitespace at the window edges so the stored raw text reads cleanly
-    while start < end and raw[start].isspace():
-        start += 1
-    while end > start and raw[end - 1].isspace():
-        end -= 1
+    start, end = snap_to_words(raw, start, end)
     if end <= start:
         return None
     return start, end, alignment.score
+
+
+def snap_to_words(raw: str, start: int, end: int) -> tuple[int, int]:
+    """Shrink a fuzzy window so it neither starts nor ends inside a word, and trim
+    whitespace/punctuation at the edges (e.g. 'cost.You can' -> 'You can')."""
+    if 0 < start < end and raw[start - 1].isalnum() and raw[start].isalnum():
+        while start < end and raw[start].isalnum():
+            start += 1
+    if start < end < len(raw) and raw[end - 1].isalnum() and raw[end].isalnum():
+        while end > start and raw[end - 1].isalnum():
+            end -= 1
+    while start < end and not raw[start].isalnum() and raw[start] not in "$#\"'(":
+        start += 1
+    while end > start and raw[end - 1].isspace():
+        end -= 1
+    return start, end
 
 
 def locate_quote(

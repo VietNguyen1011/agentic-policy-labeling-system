@@ -74,6 +74,15 @@ def test_fuzzy_snaps_to_raw_text(make_posting):
     assert "recieve" not in text
 
 
+def test_fuzzy_window_snaps_to_word_boundaries(make_posting):
+    raw = "Work as many hrs as u like, No cost.You can earn $300 to $400 extra a day.No experience required."
+    p = make_posting(description=raw)
+    match, text = check(p, "description", "You can earn $300 to $450 extra a day")
+    assert match.match_type == "fuzzy"
+    assert text.startswith("You can earn")
+    assert text in raw
+
+
 def test_unverifiable_quote_is_dropped(make_posting):
     p = make_posting()
     assert (

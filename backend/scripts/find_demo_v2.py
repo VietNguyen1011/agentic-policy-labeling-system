@@ -48,8 +48,14 @@ def main() -> None:
         lambda t: [term for term in TERMS if re.search(rf"\b{re.escape(term)}\b", t)]
     )
     dev["n_hits"] = dev["hits"].apply(len)
+    # one posting per distinct text (EMSCAD has many duplicated MLM ads), most hits first
+    dev["text_key"] = dev["title"].str.lower().str.strip() + "|" + dev["description"].str[:120]
     candidates = (
-        dev[dev["n_hits"] > 0].sort_values(["n_hits", "fraudulent"], ascending=False).head(args.n)
+        dev[dev["n_hits"] > 0]
+        .sort_values(["n_hits", "fraudulent"], ascending=False)
+        .drop_duplicates("text_key")
+        .drop_duplicates("title")
+        .head(args.n)
     )
     for _, row in candidates.iterrows():
         print(
