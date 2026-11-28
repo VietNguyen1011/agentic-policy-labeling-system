@@ -7,6 +7,7 @@ so imported results always correspond to the policy text they were produced unde
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from pathlib import Path
 
 from sqlalchemy import select
@@ -14,6 +15,15 @@ from sqlalchemy import select
 from app.core.config import get_settings
 from app.core.db import session_scope
 from app.models import Label, LabelingRun, PolicyVersion, Posting
+
+DATETIME_KEYS = ("created_at", "finished_at", "enqueued_at")
+
+
+def _parse_dates(item: dict) -> dict:
+    for key in DATETIME_KEYS:
+        if isinstance(item.get(key), str):
+            item[key] = datetime.fromisoformat(item[key])
+    return item
 
 
 def main(path: Path | None = None) -> None:
@@ -36,6 +46,7 @@ def main(path: Path | None = None) -> None:
         run_ids: dict[int, int] = {}
         n_labels = 0
         for item in lines[1:]:
+            item = _parse_dates(item)
             kind = item.pop("type")
             if kind == "run":
                 ref = item.pop("ref")

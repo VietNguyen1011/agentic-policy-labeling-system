@@ -8,7 +8,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     UV_LINK_MODE=copy \
     UV_COMPILE_BYTECODE=1 \
     PATH=/opt/venv/bin:$PATH \
-    REPO_ROOT=/app
+    REPO_ROOT=/app \
+    UV_HTTP_TIMEOUT=180 \
+    UV_CONCURRENT_DOWNLOADS=4
 
 RUN pip install --no-cache-dir uv==0.10.10
 

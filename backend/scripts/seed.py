@@ -41,16 +41,16 @@ def main() -> None:
     else:
         print(f"dev sample present: {settings.dev_sample_path.name}")
 
-    if args.retrain or not settings.baseline_path.exists():
-        train_baseline.main()
-    else:
-        print(f"baseline present: {settings.baseline_path.name}")
-
     with session_scope() as session:
         labels = session.scalar(select(func.count()).select_from(Label)) or 0
     seed_file = settings.data_dir / "seed_labels.jsonl"
     if labels == 0 and seed_file.exists():
         import_seed.main(seed_file)
+    # last: training takes minutes, and the UI is already usable with the imported labels
+    if args.retrain or not settings.baseline_path.exists():
+        train_baseline.main()
+    else:
+        print(f"baseline present: {settings.baseline_path.name}")
     print("seed complete")
 
 

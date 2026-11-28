@@ -201,3 +201,27 @@ def test_eval_run_and_report(client):
 @pytest.mark.parametrize("path", ["/stats", "/config", "/runs"])
 def test_misc_endpoints(client, path):
     assert client.get(f"{API}{path}").status_code == 200
+
+
+def test_seed_export_import_roundtrip(client, tmp_path):
+    """Reviewers without API keys get real results from data/seed_labels.jsonl."""
+    from sqlalchemy import func, select
+
+    from app.core.db import new_session
+    from app.models import Label, LabelingRun
+    from scripts import export_seed, import_seed
+
+    add_dev_postings({"e1": SCAM, "e2": CLEAN})
+    client.post(f"{API}/postings/batch", json={"job_ids": ["e1", "e2"]})
+    path = tmp_path / "seed_labels.jsonl"
+    export_seed.main(path)
+
+    from app.core.db import get_engine
+
+    with get_engine().begin() as conn:
+        conn.exec_driver_sql("TRUNCATE reviews, labels, labeling_runs RESTART IDENTITY CASCADE")
+    import_seed.main(path)
+    with new_session() as session:
+        assert session.scalar(select(func.count()).select_from(Label)) == 2
+        assert session.scalar(select(func.count()).select_from(LabelingRun)) == 1
+    assert client.get(f"{API}/postings/e1").json()["current"]["label"] == "VIOLATING"

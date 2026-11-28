@@ -8,6 +8,7 @@ Exports every run (eval, batch, dry-run excluded) and its labels produced under 
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 from sqlalchemy import select
 
@@ -37,9 +38,9 @@ def _jsonable(value: object) -> object:
     return value
 
 
-def main() -> None:
+def main(out: Path | None = None) -> None:
     settings = get_settings()
-    out = settings.data_dir / "seed_labels.jsonl"
+    out = out or settings.data_dir / "seed_labels.jsonl"
     with session_scope() as session:
         v1 = session.scalar(
             select(PolicyVersion).where(

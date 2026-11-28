@@ -1,11 +1,10 @@
 # One command: `docker compose up --build` (or `make up`).
 # Optional profiles: `--profile obs` (Jaeger traces), `--profile local` (Ollama SLM in Docker).
 
+# The backend image is built once (by `api`) and reused by seed and the workers.
 x-backend: &backend
-  build:
-    context: .
-    dockerfile: backend/Dockerfile
   image: policy-labeler-backend
+  pull_policy: never
   env_file:
     - path: .env
       required: false
@@ -13,6 +12,8 @@ x-backend: &backend
     DATABASE_URL: postgresql+psycopg://labeler:labeler@postgres:5432/labeler
     REDIS_URL: redis://redis:6379/0
     REPO_ROOT: /app
+    # set by `make up-obs` (shell value wins over .env); empty = no span export
+    OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
   volumes:
     - ./data:/app/data
     - ./results:/app/results
@@ -54,6 +55,10 @@ services:
 
   api:
     <<: *backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    pull_policy: build
     environment:
       <<: *backend-env
       OTEL_SERVICE_NAME: labeler-api
