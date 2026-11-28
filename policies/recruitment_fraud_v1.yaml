@@ -1,0 +1,58 @@
+# Recruitment Fraud Policy, v1 — the policy is DATA.
+# The agent renders this document into its prompt at run time, and the decision
+# rules below are applied by generic code (agent/decide.py). Nothing here is
+# duplicated in Python or in the prompt templates.
+policy_id: recruitment-fraud
+title: Recruitment Fraud Policy
+labels:
+  violating: VIOLATING
+  allowed: ALLOWED
+  review: NEEDS_REVIEW
+preamble: >
+  A posting is labeled VIOLATING if it matches any section below. Otherwise it is
+  labeled ALLOWED. If the evidence is insufficient to decide, label it NEEDS_REVIEW.
+sections:
+  - id: "§1"
+    title: Advance fee / payment to apply
+    definition: >
+      The applicant is asked to pay (training, equipment, background check,
+      "starter kit", visa processing) before or as a condition of being hired.
+    outcome_if_alone: VIOLATING
+  - id: "§2"
+    title: Personal / financial data harvesting
+    definition: >
+      The posting asks for sensitive data (bank details, SSN/ID number, copies of ID)
+      at the application stage, or directs applicants to off-platform channels
+      (personal email, messaging apps) to "complete the application".
+    outcome_if_alone: VIOLATING
+  - id: "§3"
+    title: Money handling / reshipping
+    definition: >
+      The role involves receiving and forwarding money, checks, gift cards, crypto or
+      packages on behalf of the employer ("payment processing agent", "package inspector").
+    outcome_if_alone: VIOLATING
+  - id: "§4"
+    title: Unrealistic compensation
+    definition: >
+      Pay is clearly disproportionate to the stated effort, skills or hours
+      (e.g. "$5,000/week, no experience, 2 hours a day").
+    outcome_if_alone: VIOLATING
+  - id: "§5"
+    title: Unverifiable employer
+    definition: >
+      The employer cannot be identified: no company profile, a generic or inconsistent
+      company description, or contact details that do not match the stated company.
+    outcome_if_alone: NEEDS_REVIEW
+guidance:
+  - id: G1
+    text: Legitimate commission-only sales roles are ALLOWED if the compensation structure is stated plainly.
+  - id: G2
+    text: Remote work alone is not a signal.
+  - id: G3
+    text: Missing fields (no logo, no salary) are weak signals and must not be the sole basis for VIOLATING.
+decision:
+  # Two or more matched sections whose outcome_if_alone is NEEDS_REVIEW combine into VIOLATING.
+  soft_sections_to_violate: 2
+  # Any section the model marks INSUFFICIENT lifts an otherwise-ALLOWED posting to NEEDS_REVIEW.
+  insufficient_yields_review: true
+examples: []

@@ -1,0 +1,35 @@
+# USD per 1M tokens. Used to compute cost_usd from the token usage the provider returns.
+# Anthropic list prices checked 2026-11 (first-party API). cache_write is the 5-minute
+# ephemeral cache write price (1.25x input); cached_input is the cache read price.
+# Local models cost $0 in API terms; RESULTS/DESIGN convert their measured tokens/s into GPU-hours.
+models:
+  anthropic/claude-haiku-5-5:
+    input_per_m: 0.10
+    output_per_m: 0.50
+    cached_input_per_m: 0.01
+    cache_write_per_m: 0.125
+  anthropic/claude-sonnet-5-5:
+    input_per_m: 2.00
+    output_per_m: 10.00
+    cached_input_per_m: 0.10
+    cache_write_per_m: 2.50
+  anthropic/claude-opus-5-5:
+    input_per_m: 4.00
+    output_per_m: 20.00
+    cached_input_per_m: 0.20
+    cache_write_per_m: 5.00
+  ollama_chat/qwen3:8b:
+    input_per_m: 0.0
+    output_per_m: 0.0
+    cached_input_per_m: 0.0
+    cache_write_per_m: 0.0
+  fake/rules:
+    input_per_m: 0.10
+    output_per_m: 0.50
+    cached_input_per_m: 0.01
+    cache_write_per_m: 0.125
+  fake/rules-large:
+    input_per_m: 2.00
+    output_per_m: 10.00
+    cached_input_per_m: 0.10
+    cache_write_per_m: 2.50

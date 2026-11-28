@@ -1,0 +1,55 @@
+# Model profiles. Model choice is configuration: the pipeline code never names a model.
+# Model ids use LiteLLM's "<provider>/<model>" syntax. `params` are passed straight to
+# litellm.completion (e.g. reasoning_effort). Swap providers here, not in code.
+#
+# Notes on the Claude 5.5 models (checked 2026-11):
+#  - they reject sampling params (temperature/top_p), so no temperature is set for them;
+#  - structured output: LiteLLM maps response_format json_schema to Anthropic native
+#    structured outputs (no forced tool use, which Sonnet 5.5 rejects);
+#  - reasoning_effort maps to output_config.effort; "low" keeps thinking tokens (billed
+#    as output) small for a classification task.
+profiles:
+  cascade:
+    description: Small model on everything, escalate uncertain/risky items to the large model.
+    tier1:
+      model: anthropic/claude-haiku-5-5
+      max_tokens: 2000
+      prompt_cache: true
+      params: { reasoning_effort: low }
+      fallbacks: []
+    tier2:
+      model: anthropic/claude-sonnet-5-5
+      max_tokens: 3000
+      prompt_cache: true
+      params: { reasoning_effort: low }
+      fallbacks: []
+
+  large_only:
+    description: Large model on every posting (the cost/quality ceiling for comparison).
+    tier2:
+      model: anthropic/claude-sonnet-5-5
+      max_tokens: 3000
+      prompt_cache: true
+      params: { reasoning_effort: low }
+      fallbacks: []
+
+  local:
+    description: Fully local SLM through Ollama. Single tier on purpose, to measure what an SLM alone achieves.
+    tier1:
+      model: ollama_chat/qwen3:8b
+      max_tokens: 2000
+      temperature: 0
+      prompt_cache: false
+      timeout_s: 300
+      # Qwen3 "thinking" off: it multiplies latency and the JSON schema already structures the answer.
+      params: { think: false, num_ctx: 8192 }
+      fallbacks: []
+
+  fake:
+    description: Offline scripted model for tests and the no-key demo.
+    tier1:
+      model: fake/rules
+      max_tokens: 2000
+    tier2:
+      model: fake/rules-large
+      max_tokens: 2000

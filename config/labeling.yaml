@@ -1,0 +1,48 @@
+# Labeling behaviour knobs. Thresholds here are calibrated on the DEV sample only
+# (data/dev_sample_ids.txt), never on the eval ids.
+
+evidence:
+  # Fuzzy matching is the last resort; the stored text is always the raw substring.
+  fuzzy_min_score: 95
+  fuzzy_min_quote_chars: 20
+  # Ellipsis-joined quotes ("a ... b") are split and each fragment verified on its own.
+  min_fragment_chars: 12
+
+llm:
+  # One retry with the validation error appended when the model output fails the schema.
+  parse_retries: 1
+  # One repair call when a MATCH section has quotes that are not verbatim in the posting.
+  repair_retries: 1
+  # Provider retries (429/5xx/timeouts) inside LiteLLM, with exponential backoff.
+  num_retries: 3
+  timeout_s: 90
+  # Per-field character cap before the posting is sent to the model (truncation is traced).
+  max_field_chars: 6000
+
+confidence:
+  penalty_quote_dropped_or_fuzzy: 0.15
+  penalty_tier_disagreement: 0.20
+  penalty_single_quote_violating: 0.10
+
+router:
+  # Escalate tier-1 -> tier-2 when the first matching rule fires (order is fixed in router.py).
+  escalate_below: 0.75
+  use_signals: true
+  risk_threshold: 0.5
+  use_baseline: true
+  # Overridden at run time by the threshold stored in the baseline artifact (chosen on a dev
+  # hold-out for ~0.9 recall). This value is only used if the artifact has none.
+  p_escalate: 0.5
+
+signals:
+  # Weights for the deterministic risk score (router only, never a label).
+  # Derived from fraud-rate lift on the dev split (see scripts/eda.py / RESULTS.md appendix).
+  weights:
+    contact_tokens: 0.10
+    messaging_terms: 0.25
+    fee_terms: 0.20
+    money_handling_terms: 0.20
+    comp_pattern: 0.25
+    no_company_profile: 0.20
+    no_logo: 0.15
+  cap: 1.0

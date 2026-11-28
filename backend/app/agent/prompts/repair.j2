@@ -1,0 +1,6 @@
+Some quotes in your answer do not appear verbatim in the posting:
+{% for item in unverified %}
+- {{ item.section_id }} ({{ item.field }}): "{{ item.quote }}"
+{% endfor %}
+
+Return the same JSON again. For each quote above, either replace it with a passage copied character-for-character from the posting, or, if no such passage exists, remove it and change that section's status (a MATCH needs at least one verbatim quote). Keep all other sections unchanged.

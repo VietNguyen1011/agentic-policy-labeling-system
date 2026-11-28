@@ -1,0 +1,119 @@
+# One command: `docker compose up --build` (or `make up`).
+# Optional profiles: `--profile obs` (Jaeger traces), `--profile local` (Ollama SLM in Docker).
+
+x-backend: &backend
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+  image: policy-labeler-backend
+  env_file:
+    - path: .env
+      required: false
+  environment: &backend-env
+    DATABASE_URL: postgresql+psycopg://labeler:labeler@postgres:5432/labeler
+    REDIS_URL: redis://redis:6379/0
+    REPO_ROOT: /app
+  volumes:
+    - ./data:/app/data
+    - ./results:/app/results
+    - ./RESULTS.md:/app/RESULTS.md
+    - ./config:/app/config:ro
+    - ./policies:/app/policies:ro
+    - ./backend/artifacts:/app/backend/artifacts
+  extra_hosts:
+    - "host.docker.internal:host-gateway"   # reach a host-installed Ollama
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: labeler
+      POSTGRES_PASSWORD: labeler
+      POSTGRES_DB: labeler
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U labeler -d labeler"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      OTEL_SERVICE_NAME: labeler-api
+    ports: ["8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # First start only: load the dataset, build the dev sample, train the baseline,
+  # import pre-computed labels. Exits when done; a no-op on later starts.
+  seed:
+    <<: *backend
+    command: ["python", "-m", "scripts.seed", "--if-empty"]
+    restart: "no"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  worker-realtime:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      OTEL_SERVICE_NAME: labeler-worker-realtime
+    command: ["sh", "-c", "celery -A app.workers.celery_app worker -Q realtime --concurrency=${WORKER_CONCURRENCY:-4} --loglevel=INFO -n realtime@%h"]
+
+  worker-bulk:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      OTEL_SERVICE_NAME: labeler-worker-bulk
+    command: ["sh", "-c", "celery -A app.workers.celery_app worker -Q batch,backfill --concurrency=${WORKER_CONCURRENCY:-4} --loglevel=INFO -n bulk@%h"]
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+    ports: ["3000:3000"]
+    depends_on:
+      api:
+        condition: service_healthy
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    profiles: ["obs"]
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "16686:16686"
+      - "4317:4317"
+      - "4318:4318"
+
+  ollama:
+    image: ollama/ollama:0.5.7
+    profiles: ["local"]
+    ports: ["11434:11434"]
+    volumes: [ollama:/root/.ollama]
+
+volumes:
+  pgdata:
+  ollama:
