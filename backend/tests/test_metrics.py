@@ -97,3 +97,11 @@ def test_report_has_all_views():
     assert report["failed"] == 1
     assert report["nr_rate"] == pytest.approx(2 / 10)
     assert "accuracy" not in report
+
+
+def test_pending_is_neither_decision_nor_failure():
+    rows = preds() + [Prediction(job_id="p", gold=True, label=None, status="PENDING")]
+    report = compute_report(rows)
+    assert report["pending"] == 1
+    assert report["failed"] == 1  # only the real FAILED row
+    assert report["n"] == len(preds())

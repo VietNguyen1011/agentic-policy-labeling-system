@@ -116,6 +116,7 @@ export interface EvalReport {
   n_fraud: number;
   n_legit: number;
   failed: number;
+  pending: number;
   confusion_matrix: { fraud: Record<Label, number>; legit: Record<Label, number>; failed: { fraud: number; legit: number } };
   metrics: Record<"nr_positive" | "nr_negative" | "nr_excluded", TreatmentMetrics>;
   nr_rate: number;

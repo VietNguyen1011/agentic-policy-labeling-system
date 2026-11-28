@@ -47,6 +47,8 @@ def confusion_matrix(preds: list[Prediction]) -> dict:
     failed = {"fraud": 0, "legit": 0}
     for p in preds:
         row = "fraud" if p.gold else "legit"
+        if p.status == "PENDING":
+            continue  # still running: neither a decision nor a failure
         if p.status != "DONE" or p.label is None:
             failed[row] += 1
         else:
@@ -247,9 +249,12 @@ def compute_report(
     prevalence: float = PRODUCTION_PREVALENCE,
     baseline_threshold: float | None = None,
 ) -> dict:
+    pending = sum(p.status == "PENDING" for p in preds)
+    preds = [p for p in preds if p.status != "PENDING"]
     cm = confusion_matrix(preds)
     return {
         "n": len(preds),
+        "pending": pending,
         "n_fraud": sum(p.gold for p in preds),
         "n_legit": sum(not p.gold for p in preds),
         "confusion_matrix": cm,

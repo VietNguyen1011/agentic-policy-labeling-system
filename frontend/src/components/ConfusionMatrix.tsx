@@ -62,9 +62,10 @@ export function ConfusionMatrix({ report, runId }: { report: EvalReport; runId: 
           );
         })}
       </tbody>
-      {report.failed ? (
+      {report.failed || report.pending ? (
         <caption className="caption-bottom pt-1 text-left text-2xs text-ink-soft">
-          {report.failed} FAILED (system errors) excluded from the matrix.
+          {report.failed ? `${report.failed} FAILED (system errors) excluded from the matrix. ` : ""}
+          {report.pending ? `${report.pending} still running — numbers are provisional.` : ""}
         </caption>
       ) : null}
     </table>
