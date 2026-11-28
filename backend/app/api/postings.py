@@ -287,6 +287,7 @@ def list_postings(
                 else_=3,
             ),
             cl.c.confidence.asc().nulls_last(),
+            func.length(Posting.job_id),  # natural order for numeric ids: 2 before 10
             Posting.job_id,
         ],
         "newest": [cl.c.created_at.desc().nulls_last(), Posting.created_at.desc()],

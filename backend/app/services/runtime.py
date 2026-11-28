@@ -3,6 +3,7 @@ baseline scorer and the per-version policy cache. Everything is loaded once per 
 
 from __future__ import annotations
 
+import os
 from dataclasses import replace
 from functools import lru_cache
 from threading import Lock
@@ -39,16 +40,29 @@ def pricing() -> Pricing:
     return load_pricing(get_settings().config_dir / "pricing.yaml")
 
 
-@lru_cache(maxsize=1)
+_baseline: dict | None = None
+_baseline_lock = Lock()
+
+
 def baseline_bundle() -> dict | None:
-    """The trained baseline artifact (router signal), or None if `make seed` has not trained it."""
+    """The trained baseline artifact (router signal), or None until `make seed` has trained it.
+
+    Not cached while missing: on a first start the workers come up before the seed job has
+    finished training, and they must pick the artifact up once it exists.
+    """
+    global _baseline
+    if _baseline is not None:
+        return _baseline
     path = get_settings().baseline_path
     if not path.exists():
-        log.warning("baseline.missing", path=str(path))
         return None
     from app.baseline.predict import load_bundle
 
-    return load_bundle(path)
+    with _baseline_lock:
+        if _baseline is None:
+            _baseline = load_bundle(path)
+            log.info("baseline.loaded", path=str(path), p_escalate=_baseline.get("p_escalate"))
+    return _baseline
 
 
 def baseline_scorer() -> BaselineScorer | None:
@@ -61,12 +75,16 @@ def baseline_scorer() -> BaselineScorer | None:
 
 
 @lru_cache(maxsize=1)
+def _base_pipeline_config() -> PipelineConfig:
+    return load_pipeline_config(get_settings().config_dir / "labeling.yaml")
+
+
 def pipeline_config() -> PipelineConfig:
-    cfg = load_pipeline_config(get_settings().config_dir / "labeling.yaml")
+    cfg = _base_pipeline_config()
     bundle = baseline_bundle()
     if bundle and bundle.get("p_escalate") is not None:
         # the router threshold chosen on a dev hold-out at training time
-        cfg.router = replace(cfg.router, p_escalate=float(bundle["p_escalate"]))
+        return replace(cfg, router=replace(cfg.router, p_escalate=float(bundle["p_escalate"])))
     return cfg
 
 
@@ -83,6 +101,13 @@ def _fake_llm() -> FakeLLM:
 @lru_cache(maxsize=1)
 def _litellm() -> LiteLLMClient:
     settings = get_settings()
+    if os.environ.get("LANGFUSE_PUBLIC_KEY") and os.environ.get("LANGFUSE_SECRET_KEY"):
+        # Optional prompt-level LLM tracing. Full prompts go to Langfuse only (opt-in),
+        # never into our spans or logs.
+        import litellm
+
+        litellm.success_callback = ["langfuse"]
+        litellm.failure_callback = ["langfuse"]
     return LiteLLMClient(
         pricing=pricing(),
         ollama_api_base=settings.ollama_api_base,

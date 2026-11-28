@@ -184,7 +184,19 @@ function Inbox() {
               {!items.length && !list.isLoading ? (
                 <tr>
                   <td colSpan={8} className="py-10 text-center text-sm text-ink-soft">
-                    {list.isError ? "Could not reach the API." : "No postings match these filters."}
+                    {list.isError ? (
+                      "Could not reach the API."
+                    ) : !filters.label && (list.data?.counts.UNLABELED ?? 0) > 0 && Object.keys(list.data?.counts ?? {}).length === 1 ? (
+                      <>
+                        Nothing is labeled yet.{" "}
+                        <button type="button" className="underline" onClick={() => setFilters({ label: "UNLABELED" })}>
+                          Show the {list.data?.counts.UNLABELED.toLocaleString()} unlabeled postings
+                        </button>{" "}
+                        and label one from its page, or run <code className="font-mono">make eval</code>.
+                      </>
+                    ) : (
+                      "No postings match these filters."
+                    )}
                   </td>
                 </tr>
               ) : null}

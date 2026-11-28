@@ -319,9 +319,11 @@ def structural_diff(old: PolicyDoc, new: PolicyDoc) -> dict:
 
 
 def prompt_diff(old: PolicyDoc, new: PolicyDoc, old_name: str, new_name: str) -> str:
+    """Unified diff of the rendered system prompts. The version string is blanked on both
+    sides so the diff shows only content changes (names are in the file headers)."""
     lines = difflib.unified_diff(
-        render_system(old).splitlines(),
-        render_system(new).splitlines(),
+        render_system(old.model_copy(update={"version": None})).splitlines(),
+        render_system(new.model_copy(update={"version": None})).splitlines(),
         fromfile=old_name,
         tofile=new_name,
         lineterm="",
