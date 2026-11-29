@@ -8,17 +8,45 @@ no worker is running, e.g. debugging on the host).
 from __future__ import annotations
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import contextmanager
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import eval_ids, get_settings
-from app.core.db import new_session, session_scope
+from app.core.db import get_engine, new_session, session_scope
 from app.models import Label, LabelingRun
 from app.services import labeling_service, policy_service, run_service, runtime
+
+# First key of the two-key Postgres advisory lock; the second key is the run id.
+RUN_LOCK_NAMESPACE = 4201
+
+
+class RunBusyError(RuntimeError):
+    """Another process is already labeling this run inline."""
+
+
+@contextmanager
+def run_lock(run_id: int) -> Iterator[None]:
+    """Hold a Postgres advisory lock while this process labels the run inline.
+
+    A second process for the same run (e.g. a resume started while the original process was
+    only paused by a sleeping laptop) is refused instead of labeling the same postings twice.
+    Postgres drops the lock when the holder's connection dies, so a crashed run can be
+    resumed right away.
+    """
+    keys = {"ns": RUN_LOCK_NAMESPACE, "run": run_id}
+    with get_engine().connect() as conn:
+        if not conn.execute(text("SELECT pg_try_advisory_lock(:ns, :run)"), keys).scalar():
+            raise RunBusyError(f"run {run_id} is already being labeled by another process")
+        try:
+            yield
+        finally:
+            # session-level lock: release it before the connection goes back to the pool
+            conn.execute(text("SELECT pg_advisory_unlock(:ns, :run)"), keys)
 
 
 def create_eval_run(
@@ -60,8 +88,14 @@ def run_inline(run_id: int, workers: int, progress: Callable[[str], None] = prin
     """Label every posting of the run that has no finished label yet in this run.
 
     Resumable: postings already DONE/FAILED in the run are skipped, and rows left PENDING by
-    an interrupted process are reused (their queue clock restarts now).
+    an interrupted process are reused (their queue clock restarts now). Refuses to start
+    while another process still holds the run (`RunBusyError`).
     """
+    with run_lock(run_id):
+        _label_missing(run_id, workers, progress)
+
+
+def _label_missing(run_id: int, workers: int, progress: Callable[[str], None]) -> None:
     with session_scope() as session:
         run = session.get(LabelingRun, run_id)
         version_id, profile = run.policy_version_id, run.model_profile

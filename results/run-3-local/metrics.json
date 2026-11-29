@@ -1,0 +1,173 @@
+{
+  "n": 400,
+  "pending": 0,
+  "n_fraud": 100,
+  "n_legit": 300,
+  "confusion_matrix": {
+    "fraud": {
+      "VIOLATING": 20,
+      "NEEDS_REVIEW": 49,
+      "ALLOWED": 31
+    },
+    "legit": {
+      "VIOLATING": 9,
+      "NEEDS_REVIEW": 84,
+      "ALLOWED": 207
+    },
+    "failed": {
+      "fraud": 0,
+      "legit": 0
+    }
+  },
+  "failed": 0,
+  "headline_treatment": "nr_positive",
+  "metrics": {
+    "nr_positive": {
+      "precision": 0.4259,
+      "recall": 0.69,
+      "f1": 0.5267,
+      "tp": 69,
+      "fp": 93,
+      "fn": 31,
+      "tn": 207,
+      "fpr": 0.31,
+      "precision_at_prod_prevalence": 0.1009
+    },
+    "nr_negative": {
+      "precision": 0.6897,
+      "recall": 0.2,
+      "f1": 0.3101,
+      "tp": 20,
+      "fp": 9,
+      "fn": 80,
+      "tn": 291,
+      "fpr": 0.03,
+      "precision_at_prod_prevalence": 0.2516
+    },
+    "nr_excluded": {
+      "precision": 0.6897,
+      "recall": 0.3922,
+      "f1": 0.5,
+      "tp": 20,
+      "fp": 9,
+      "fn": 31,
+      "tn": 207,
+      "fpr": 0.0417,
+      "precision_at_prod_prevalence": 0.3218
+    }
+  },
+  "nr_rate": 0.3325,
+  "cost_per_1k_eval_mix": 0.0,
+  "cost_per_1k_at_prevalence": 0.0,
+  "prevalence": 0.048,
+  "latency": {
+    "agent_p50_ms": 29940.0,
+    "agent_p95_ms": 55901.0,
+    "e2e_p50_ms": 30198.0,
+    "e2e_p95_ms": 56546.0
+  },
+  "tokens_per_second": 9.89,
+  "tiers": {
+    "escalation_rate": 0.0,
+    "tier1_tier2_agreement": null,
+    "escalation_reasons": {},
+    "tier_counts": {
+      "1": 400
+    }
+  },
+  "evidence": {
+    "quotes_total": 83,
+    "exact": 72,
+    "normalized": 3,
+    "fuzzy": 4,
+    "dropped": 4,
+    "pct_exact": 0.8675,
+    "pct_dropped": 0.0482,
+    "match_sections": 36,
+    "downgraded_sections": 1,
+    "pct_match_downgraded": 0.0278
+  },
+  "calibration": [
+    {
+      "bucket": "[0.00, 0.50)",
+      "n": 0,
+      "agreement_with_gold": null,
+      "violating_n": 0,
+      "violating_precision": null
+    },
+    {
+      "bucket": "[0.50, 0.70)",
+      "n": 0,
+      "agreement_with_gold": null,
+      "violating_n": 0,
+      "violating_precision": null
+    },
+    {
+      "bucket": "[0.70, 0.85)",
+      "n": 21,
+      "agreement_with_gold": 0.7619,
+      "violating_n": 12,
+      "violating_precision": 0.8333
+    },
+    {
+      "bucket": "[0.85, 1.00]",
+      "n": 379,
+      "agreement_with_gold": 0.686,
+      "violating_n": 17,
+      "violating_precision": 0.5882
+    }
+  ],
+  "gold_policy_gap": {
+    "count": 31,
+    "baseline_flags": 24,
+    "job_ids": [
+      "10878",
+      "11549",
+      "11570",
+      "11728",
+      "1205",
+      "16863",
+      "17514",
+      "17576",
+      "17595",
+      "17608",
+      "17612",
+      "17636",
+      "17718",
+      "17753",
+      "17755",
+      "17774",
+      "17777",
+      "2137",
+      "2274",
+      "2408",
+      "2751",
+      "3612",
+      "5445",
+      "6173",
+      "6522",
+      "6566",
+      "662",
+      "8250",
+      "8433",
+      "9099",
+      "9118"
+    ]
+  },
+  "meta": {
+    "run_id": 3,
+    "kind": "eval",
+    "model_profile": "local",
+    "models": [
+      "ollama_chat/qwen3:8b"
+    ],
+    "policy_version": "v1",
+    "status": "done",
+    "total": 400,
+    "subset": false,
+    "hardware": "RTX 4060 Laptop 8 GB, Ollama 0.32.6, qwen3:8b Q4_K_M, 2 concurrent requests",
+    "concurrency": 2,
+    "created_at": "2026-11-28T15:34:46.508316+00:00",
+    "finished_at": "2026-11-29T15:53:34.232537+00:00"
+  }
+}
