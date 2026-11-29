@@ -15,7 +15,7 @@ docker compose up --build     # or: make up
 ```
 
 - UI: <http://localhost:3000> · API docs: <http://localhost:8000/docs>
-- The first start also runs the one-off `seed` service. It downloads the dataset from Hugging Face, loads the 17,880 postings, imports the pre-computed labels, then trains the baseline classifier (a few minutes, in the background).
+- The first start also runs the one-off `seed` service. It downloads the dataset from Hugging Face, loads the 17,880 postings, imports the pre-computed labels (`data/seed_labels.jsonl`: the 400-id eval run and the dev-sample runs of the local model, so the inbox and the eval page show real results without any API key), then trains the baseline classifier (a few minutes, in the background).
 
 | Task | make | plain docker compose |
 |---|---|---|

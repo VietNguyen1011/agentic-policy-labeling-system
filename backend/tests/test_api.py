@@ -213,8 +213,11 @@ def test_seed_export_import_roundtrip(client, tmp_path):
 
     add_dev_postings({"e1": SCAM, "e2": CLEAN})
     client.post(f"{API}/postings/batch", json={"job_ids": ["e1", "e2"]})
+    default = tmp_path / "default.jsonl"
+    export_seed.main(default)  # scripted `fake` output is not a real result
+    assert not any('"type": "label"' in line for line in default.read_text().splitlines())
     path = tmp_path / "seed_labels.jsonl"
-    export_seed.main(path)
+    export_seed.main(path, include_fake=True)
 
     from app.core.db import get_engine
 

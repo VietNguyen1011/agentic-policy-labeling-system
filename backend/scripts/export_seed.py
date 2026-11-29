@@ -1,6 +1,7 @@
 """Export real labels to data/seed_labels.jsonl so reviewers without API keys see real results.
 
-Exports every run (eval, batch, dry-run excluded) and its labels produced under policy v1.
+Exports every finished run (eval, batch; dry runs excluded) and its labels produced under
+policy v1. Runs of the scripted `fake` profile are skipped.
 
     python -m scripts.export_seed
 """
@@ -38,7 +39,9 @@ def _jsonable(value: object) -> object:
     return value
 
 
-def main(out: Path | None = None) -> None:
+def main(out: Path | None = None, include_fake: bool = False) -> None:
+    """Finished runs only. Runs of the scripted `fake` profile are left out unless asked
+    for (tests): the seed is there to show real model output."""
     settings = get_settings()
     out = out or settings.data_dir / "seed_labels.jsonl"
     with session_scope() as session:
@@ -49,15 +52,14 @@ def main(out: Path | None = None) -> None:
         )
         if v1 is None:
             raise SystemExit("no v1 policy version")
-        runs = list(
-            session.scalars(
-                select(LabelingRun)
-                .where(
-                    LabelingRun.policy_version_id == v1.id, LabelingRun.kind.in_(["eval", "batch"])
-                )
-                .order_by(LabelingRun.id)
-            )
+        query = select(LabelingRun).where(
+            LabelingRun.policy_version_id == v1.id,
+            LabelingRun.kind.in_(["eval", "batch"]),
+            LabelingRun.status.in_(["done", "failed"]),
         )
+        if not include_fake:
+            query = query.where(LabelingRun.model_profile != "fake")
+        runs = list(session.scalars(query.order_by(LabelingRun.id)))
         n_labels = 0
         with out.open("w", encoding="utf-8") as handle:
             handle.write(

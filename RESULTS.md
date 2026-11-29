@@ -2,6 +2,20 @@
 
 Evaluation on the **fixed 400-id set** (100 fraudulent / 300 legitimate). These ids were never used for prompts, few-shot examples, thresholds or baseline training. Only the binary decision is scored against the dataset label. Design context is in [DESIGN.md](DESIGN.md).
 
+## Summary
+
+- **The agent was measured with the local profile** (Qwen3-8B on a laptop GPU, $0 API cost). No API key was available, so the hosted cascade was not run.
+- **Headline (NEEDS_REVIEW counted as flagged): precision 0.43, recall 0.69, F1 0.53, NR rate 33%.** If the review queue is ignored, the agent enforces with precision 0.69 but catches only 20% of fraud.
+- **Latency:** p50 26.7 s, p95 33.7 s per posting at 2 concurrent requests.
+- **Most errors (72 of 124) are cases where the dataset label and the written policy disagree:**
+  - 22 missed fraud postings are campaigns whose text breaks no section.
+  - 48 legitimate postings were sent to review because §5 names an empty company profile.
+- **The other 52 are model errors:**
+  - over-reading §5, §1 and §4;
+  - 7 cases where the model's note says the profile is empty, yet it marked §5 NO_MATCH.
+- **If every model error were fixed,** policy v1 would reach about 0.61 precision / 0.74 recall on this gold.
+- **The baseline classifier (F1 0.88) is a router, not a labeler.** Its score is helped by 29 eval fraud postings that reuse company profiles from the training split.
+
 ## How to read these numbers
 
 - **Positive class** = fraudulent (gold) / VIOLATING (predicted). **NEEDS_REVIEW (NR) is counted explicitly** in a 2×3 confusion matrix and scored three ways:
@@ -17,7 +31,7 @@ Evaluation on the **fixed 400-id set** (100 fraudulent / 300 legitimate). These 
 | System | What | Status |
 |---|---|---|
 | `baseline` | TF-IDF (word 1–2 + char 3–5) + metadata flags, logistic regression, trained on the dev split (17,480 rows); threshold chosen on dev out-of-fold predictions. **A router signal and a reference point, never a labeler.** | run |
-| `local` | Qwen3-8B (Q4_K_M) via Ollama, single tier, on a laptop RTX 4060 8 GB; 2 concurrent requests; run in-process (`run_eval --inline`) through the same `label_one` service the workers call | run, all 400 |
+| `local` | Qwen3-8B (Q4_K_M) via Ollama, single tier, on a laptop RTX 4060 8 GB; 2 concurrent requests; run in-process (`run_eval --inline`) through the same `label_one` service the workers call | run, all 400, 0 failed (see the latency note below) |
 | `cascade` | Claude Haiku 5.5 → Claude Sonnet 5.5 | **not run: no API key was available in this environment.** The request shape was verified against a local stub that records what LiteLLM sends (`POST /v1/messages`, no sampling params, `cache_control` on the policy prompt, native structured output, `output_config.effort: low`) and cost accounting with cache reads was checked. Run with `make eval PROFILE=cascade`; the tables below refresh automatically. |
 | `large_only` | Claude Sonnet 5.5 on everything | not run (same reason) |
 
@@ -68,9 +82,54 @@ TF-IDF (word 1–2, char 3–5) + metadata flags, logistic regression trained on
 
 <!-- AUTO:END -->
 
-## Error analysis (local profile)
+**Latency note (local run).** A sleeping laptop paused the run overnight. I resumed it with a second process while the first one was still alive, so for the last ~160 postings 4 requests shared the GPU instead of 2. Labels are unaffected: a unique key allows one row per posting, and the model runs at temperature 0. Those latencies roughly doubled, though. Measured on the 239 postings labeled before the overlap (2 concurrent requests): **p50 26.7 s, p95 33.7 s**. The AUTO table above (29.9 s / 55.9 s) includes the overlap. The runner now holds a Postgres advisory lock, so a second process on the same run is refused.
 
-_Filled in from `results/run-*-local/errors.md` once the run completes._
+## Error analysis (local profile, run 3)
+
+Under the headline treatment the local profile got 124 of 400 wrong: 31 missed fraud (FN) and 93 flagged legitimate postings (FP; 84 NEEDS_REVIEW, 9 VIOLATING). I sorted every error into one root cause by reading its section statuses and notes and checking the posting fields. Per-posting details are in [results/run-3-local/errors.md](results/run-3-local/errors.md).
+
+**Most errors (72 of 124) are cases where the dataset label and the written policy disagree. They are not model mistakes.**
+
+| Root cause | n | What happened | Owner |
+|---|---|---|---|
+| **Missed fraud (31)** | | | |
+| Campaign fingerprint | 22 | The text meets no section. But the company profile is copied verbatim from fraud postings in the dev split (2 to 29 dev postings per profile, all labeled fraud, none legitimate). The policy judges one posting at a time and has no section for reused content. The baseline catches most of these because it memorised those profiles. | policy scope |
+| Absence not applied | 7 | Company profile is empty. The model's own note says "No company profile provided", yet the status is NO_MATCH, against the absence rule in the prompt. Under the policy these are NEEDS_REVIEW. | model |
+| Clean text | 2 | Nothing in 17755 or 2751 meets a section, and no profile is reused. The baseline scores 2751 low as well (0.18). | gold–policy gap |
+| **Flagged legitimate (93)** | | | |
+| Empty profile → review, as written | 48 | §5's definition names "no company profile", so NEEDS_REVIEW is the policy's own outcome. 57 of the 300 legitimate eval postings (19%) have an empty profile, and 52 of them were flagged. | policy design |
+| §5 over-trigger | 21 | The profile is present, but the note asks for things §5 does not name: "lacks verification details", "no direct contact details". | model |
+| Fee / money-handling misread | 15 | Job duties such as "collecting rent, bank deposits" are quoted as an advance fee. A training programme with no fee is marked INSUFFICIENT. | model |
+| Ordinary pay read as unrealistic | 9 | Pay such as "$15 per hour" or "24K Part Time to 75K Full Time potential" is treated as unrealistic. | model |
+
+Examples:
+
+| job_id | gold → predicted | What the agent said | Root cause |
+|---|---|---|---|
+| 662 *Director of Strategy* | fraud → ALLOWED | Every section NO_MATCH. The description is an ordinary SaaS strategy role. The profile ("…has redesigned the recruiting wheel…") appears in 29 dev postings, all fraud. Baseline p 0.995. | campaign fingerprint |
+| 2274 *Customer Service Representative* | fraud → ALLOWED | Every section NO_MATCH. Salary 30000–50000, work from home (G2: remote work alone is not a signal). The property-management profile is shared with 10 dev fraud postings. | campaign fingerprint |
+| 3612 *Account Sales Managers $80-$130,000/yr* | fraud → ALLOWED | A commission-based sales role with the structure stated, so G1 makes it ALLOWED. The profile is reused in 19 dev fraud postings. | campaign fingerprint (the label follows the policy) |
+| 17608 *OR Specialty Coordinator* | fraud → ALLOWED | §5 NO_MATCH with the note "No company profile provided." | absence not applied |
+| 11295 *Data Scientist, UK* | legit → NEEDS_REVIEW | §5 INSUFFICIENT: "No company profile provided." | empty profile → review, as written |
+| 13349 *General Practitioner* | legit → NEEDS_REVIEW | §5 INSUFFICIENT: "Company profile provided but no direct contact details", quoting a real recruiter's profile. §5 is about contact details that *do not match* the stated company, not about whether contact details are present. | §5 over-trigger |
+| 10139 *Military Veterans Wanted for Solar…* | legit → NEEDS_REVIEW | §4 INSUFFICIENT on "Pay Rate: $15 per hour (negotiable based on experience)", while its own note says the pay is not disproportionate. §5 INSUFFICIENT because the profile "lacks specific details". | over-trigger, two sections |
+| 13046 *Home Inspector/ Consultant* | legit → VIOLATING | §4 MATCH on "24K Part Time to 75K Full Time potential". | ordinary pay read as unrealistic |
+| 12530 *Affordable Housing Site Manager* | legit → VIOLATING | §1 MATCH quoting "collecting rent, bank deposits". These are the job's duties, not a payment by the applicant. | misread |
+| 11424 *OUD: Business Controller* (Dutch) | legit → NEEDS_REVIEW | §1 INSUFFICIENT with the note "Training is mentioned but no payment is required". The note says the definition is not met. | note contradicts status |
+
+What this says:
+
+- **Policy v1's ceiling on this gold is low.** Suppose the 52 model errors were fixed and the 2 fraud postings caught only by an over-trigger were lost. Headline precision / recall would then be about **0.61 / 0.74 (F1 ≈ 0.67)**. The rest is the policy as written: one clause (empty profile) yields both most of the recall and most of the review load. 61 of the 69 caught fraud postings have an empty profile.
+- **The baseline's 0.88 F1 is flattered by cross-split duplication.** 29 of the 100 eval fraud postings share their company profile verbatim with dev-split fraud. No eval fraud profile appears in dev legitimate postings. A classifier trained on the label memorises these campaigns and would lose that edge on a new one.
+- **Self-reported confidence does not separate right from wrong.** 379 of 400 labels are at 0.85 or above, and that bucket agrees with gold less often (0.69) than the 0.70–0.85 bucket (0.76). The router's low-confidence rule (escalate below 0.75) therefore almost never fires on its own.
+- **In the cascade, the router would send 122 of these 124 errors to tier 2.** Every non-ALLOWED tier-1 label escalates, which covers all 93 FP. 29 of the 31 FN have baseline p ≥ 0.40. The local profile has a single tier, so its errors stand. Whether the large model fixes them is untested (no API key). The campaign-fingerprint misses would remain either way, because no section covers them.
+
+Next actions:
+
+1. **Fix the model errors (52) without touching the eval set.** A generic prompt rule was tried on the dev sample only (see the next section). Its consistency half recovered the missed empty-profile fraud (recall +0.10). Its "only what the definition names" half made over-triggers worse, so it is not shipped. Next, enforce the consistency in the pipeline instead: when a NO_MATCH note names a posting field that is empty, re-ask once, as the evidence repair already does. Field names come from the posting schema, not the policy.
+2. **Take the empty-profile clause to the policy owner.** As written, it sends 19% of legitimate traffic to review, and at 4.8% prevalence only about 1 in 10 reviews is fraud. Changing it is a policy version, not code: for example, "§5 needs an empty profile *plus* one more indicator". Measure it with the dry run on dev before publishing.
+3. **Add a campaign signal.** Match company profile and description against confirmed fraud: exact hash first, near-duplicate (MinHash) next. This addresses 22 of 31 misses. Use it as a router signal and a reviewer hint. If it should also produce labels, add it to the policy as a section backed by a lookup tool, with the matched job id cited as evidence, so the label stays grounded in the policy.
+4. **Calibrate confidence** on dev labels (isotonic regression over section statuses, evidence counts, baseline p and tier agreement) instead of trusting the self-report.
 
 ## Prompt iteration on the dev sample (never the eval set)
 
@@ -82,6 +141,22 @@ One change was made before the eval run, based on 30 stratified dev-sample posti
 | v1: an absence (empty field the definition names) → INSUFFICIENT with a note | 0.67 | 0.60 | 0.63 | 20% | 1.00 / 0.30 |
 
 **Why the change.** In 5 of 10 fraud postings the model wrote "§5 NO_MATCH — no company profile provided". That contradicts §5's own definition. The model avoided MATCH because an empty field cannot be quoted. The fix is a generic evidence rule, so no section is named in the template. Under v1 it routes such postings to NEEDS_REVIEW, which is exactly what §5 yields on its own.
+
+### After the eval: a refinement tested on dev only (not shipped)
+
+The error analysis above points at two generic prompt fixes, so I tested them on the dev sample, never on the eval set. Setup: 90 stratified dev postings (30 fraud / 60 legitimate, seed 42), same model, both arms on the same postings. Arm A is the shipped prompt, the one that was evaluated. Arm B adds this paragraph after the absence rule:
+
+> Only what a definition explicitly names counts as an indicator for that section. A lack of extra detail, verification or anything else the definition does not name is not a partial indicator. Your status must agree with your note: a note saying the definition is not met goes with NO_MATCH, and a note naming an empty field that the definition names never goes with NO_MATCH.
+
+| Arm | Precision | Recall | F1 | NR rate | Absence not applied (FN) | Over-triggers on legitimate postings (§5 with a profile, §4, other) | Empty profile → review (policy as written) |
+|---|---|---|---|---|---|---|---|
+| A: shipped prompt | 0.51 | 0.70 | 0.59 | 39% | 1 | 9 | 11 |
+| B: + refinement | 0.48 | 0.80 | 0.60 | 47% | 0 | 15 | 11 |
+
+**Reading.** The consistency half works: no fraud posting with an empty profile was missed, and recall rose by 0.10. The "only what the definition names" half does not. Over-triggers went up, not down (§5 with a profile 6 → 8, §4 on ordinary pay 1 → 4). F1 is flat and the review load grows, and at n = 90 a difference of a few postings is within noise. So the refinement is **not shipped**, and the evaluated prompt stays in place (decision 18 in DESIGN.md). Two conclusions for the next actions:
+
+- **Enforce the status/note consistency in code, not in the prompt.** Re-ask once when a NO_MATCH note names an empty field.
+- **An 8B model does not drop the over-triggers when told to.** Fixing them needs a larger tier 2 (the cascade) or a narrower §5 definition, which is a policy change.
 
 ## Appendix — EDA (dev split)
 
