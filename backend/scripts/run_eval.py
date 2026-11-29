@@ -115,6 +115,13 @@ def main() -> None:
         metavar="RUN_ID",
         help="wait for an existing run, then report",
     )
+    parser.add_argument(
+        "--resume-inline",
+        type=int,
+        default=None,
+        metavar="RUN_ID",
+        help="finish an interrupted inline run (labels only the missing postings), then report",
+    )
     args = parser.parse_args()
 
     if args.baseline:
@@ -125,6 +132,11 @@ def main() -> None:
         return
     if args.report_only:
         finish(args.report_only)
+        return
+    if args.resume_inline:
+        run_inline(args.resume_inline, args.workers)
+        wait_for_run(args.resume_inline)
+        finish(args.resume_inline)
         return
     if args.resume:
         wait_for_run(args.resume)

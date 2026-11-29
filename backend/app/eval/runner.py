@@ -10,12 +10,14 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import UTC, datetime
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import eval_ids, get_settings
-from app.core.db import new_session
-from app.models import LabelingRun
+from app.core.db import new_session, session_scope
+from app.models import Label, LabelingRun
 from app.services import labeling_service, policy_service, run_service, runtime
 
 
@@ -55,14 +57,37 @@ def create_eval_run(
 
 
 def run_inline(run_id: int, workers: int, progress: Callable[[str], None] = print) -> None:
-    with new_session() as session:
+    """Label every posting of the run that has no finished label yet in this run.
+
+    Resumable: postings already DONE/FAILED in the run are skipped, and rows left PENDING by
+    an interrupted process are reused (their queue clock restarts now).
+    """
+    with session_scope() as session:
         run = session.get(LabelingRun, run_id)
-        job_ids = list(run.params["job_ids"])
         version_id, profile = run.policy_version_id, run.model_profile
+        rows = session.scalars(select(Label).where(Label.run_id == run_id)).all()
+        finished = {r.job_id for r in rows if r.status in ("DONE", "FAILED")}
+        pending: dict[str, int] = {}
+        for r in rows:
+            if r.status == "PENDING":
+                r.enqueued_at = datetime.now(UTC)
+                pending[r.job_id] = r.id
+        job_ids = [j for j in run.params["job_ids"] if j not in finished]
+        run.status = "running"
+    if finished:
+        progress(f"  resuming run {run_id}: {len(finished)} already finished, {len(job_ids)} to go")
     done = 0
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futures = [
-            pool.submit(labeling_service.label_one, job_id, version_id, profile, run_id, None, True)
+            pool.submit(
+                labeling_service.label_one,
+                job_id,
+                version_id,
+                profile,
+                run_id,
+                pending.get(job_id),
+                True,
+            )
             for job_id in job_ids
         ]
         for future in as_completed(futures):
