@@ -2,7 +2,7 @@
 
 An LLM agent that labels job postings against a **versioned, editable policy**, with verbatim evidence for every decision. It comes with an API, an analyst UI, an evaluation on the fixed 400-id set, and a policy-change demo that needs no code change.
 
-- **[DESIGN.md](DESIGN.md)**: Part A, the production design (architecture, scaling, cost, agent design, evaluation, decision log)
+- **Design document**: Part A, the production design (architecture, scaling, cost, agent design, evaluation, decision log)
 - **[RESULTS.md](RESULTS.md)**: eval metrics, cost and latency, error analysis
 
 ## Quick start
@@ -57,7 +57,7 @@ Using only the public API, the script:
 
 `git diff --stat` stays empty throughout. A recorded run with the local model, including what changed and what did not, is in [RESULTS.md](RESULTS.md#policy-change-demo-v1--v2-local-model). In step 4 the re-label is scoped by the diff. Because v2 only *adds* a section, each posting gets one short single-section question, and only postings that come back MATCH or INSUFFICIENT get a full re-label. Everything else keeps its v1 section results. The same flow is clickable in the UI: **Policies → Paste YAML… → Preview prompt / Dry run → Publish**. To repeat the demo, run `make demo-v2` with `--reset` (re-activates v1 first).
 
-How re-labeling works for other kinds of change (rule-only changes cost nothing, changed sections get a scoped re-run, and so on) is described in [DESIGN.md §5.5](DESIGN.md#55-re-labeling-after-a-policy-change-relabel_servicepy).
+How re-labeling works for other kinds of change (rule-only changes cost nothing, changed sections get a scoped re-run, and so on) is described in the design document, section "Re-labeling after a policy change".
 
 ## Repository map
 

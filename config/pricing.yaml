@@ -1,7 +1,8 @@
 # USD per 1M tokens. Used to compute cost_usd from the token usage the provider returns.
 # Anthropic list prices checked 2026-11 (first-party API). cache_write is the 5-minute
 # ephemeral cache write price (1.25x input); cached_input is the cache read price.
-# Local models cost $0 in API terms; RESULTS/DESIGN convert their measured tokens/s into GPU-hours.
+# Local models cost $0 in API terms; RESULTS.md and the design document convert their measured
+# tokens/s into GPU-hours.
 models:
   anthropic/claude-haiku-5-5:
     input_per_m: 0.10
