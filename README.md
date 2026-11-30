@@ -55,7 +55,7 @@ Using only the public API, the script:
 4. publishes v2 with `relabel=affected`;
 5. prints the before → after table with the §6 evidence.
 
-`git diff --stat` stays empty throughout. In step 4 the re-label is scoped by the diff. Because v2 only *adds* a section, each posting gets one short single-section question, and only postings that come back MATCH or INSUFFICIENT get a full re-label. Everything else keeps its v1 section results. The same flow is clickable in the UI: **Policies → Paste YAML… → Preview prompt / Dry run → Publish**. To repeat the demo, run `make demo-v2` with `--reset` (re-activates v1 first).
+`git diff --stat` stays empty throughout. A recorded run with the local model, including what changed and what did not, is in [RESULTS.md](RESULTS.md#policy-change-demo-v1--v2-local-model). In step 4 the re-label is scoped by the diff. Because v2 only *adds* a section, each posting gets one short single-section question, and only postings that come back MATCH or INSUFFICIENT get a full re-label. Everything else keeps its v1 section results. The same flow is clickable in the UI: **Policies → Paste YAML… → Preview prompt / Dry run → Publish**. To repeat the demo, run `make demo-v2` with `--reset` (re-activates v1 first).
 
 How re-labeling works for other kinds of change (rule-only changes cost nothing, changed sections get a scoped re-run, and so on) is described in [DESIGN.md §5.5](DESIGN.md#55-re-labeling-after-a-policy-change-relabel_servicepy).
 

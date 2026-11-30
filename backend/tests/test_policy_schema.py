@@ -98,7 +98,7 @@ def test_policy_is_data_not_code():
         (REPO_ROOT / "policies" / "recruitment_fraud_v2.yaml").read_text(encoding="utf-8")
     )
     phrases = [s["title"] for s in policy["sections"]] + [g["text"] for g in policy["guidance"]]
-    section_id = re.compile(r"(?<!SPEC )§\d")  # "SPEC §7.4" references are docs, not policy
+    section_id = re.compile(r"§\d")
     offenders = []
     for path in [*APP_DIR.rglob("*.py"), *APP_DIR.rglob("*.j2")]:
         text = path.read_text(encoding="utf-8")

@@ -40,7 +40,8 @@ def read_dataset(log=print) -> pd.DataFrame:
     """All 17,880 rows; every column as str, missing values as "" (never 'nan')."""
     df = pd.read_csv(ensure_csv(log), dtype=str, keep_default_na=False)
     if "job_id" not in df.columns:
-        # Fallback mapping (SPEC §5.1); the eval-id assertion below proves it is right.
+        # No job_id column: number the rows 1..N in file order, as the brief's ids assume.
+        # check_eval_mapping() proves it (exactly 100 of the 400 eval ids must be fraudulent).
         df.insert(0, "job_id", [str(i + 1) for i in range(len(df))])
     df["job_id"] = df["job_id"].astype(str).str.strip()
     return df

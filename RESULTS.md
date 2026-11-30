@@ -7,6 +7,7 @@ Evaluation on the **fixed 400-id set** (100 fraudulent / 300 legitimate). These 
 - **The agent was measured with the local profile** (Qwen3-8B on a laptop GPU, $0 API cost). No API key was available, so the hosted cascade was not run.
 - **Headline (NEEDS_REVIEW counted as flagged): precision 0.43, recall 0.69, F1 0.53, NR rate 33%.** If the review queue is ignored, the agent enforces with precision 0.69 but catches only 20% of fraud.
 - **Latency:** p50 26.7 s, p95 33.7 s per posting at 2 concurrent requests.
+- **Cost:** $0 API, but ~3.6 GPU-hours per 1,000 postings on the laptop. Rented unbatched in the cloud, that is ~$3/1k.
 - **Most errors (72 of 124) are cases where the dataset label and the written policy disagree:**
   - 22 missed fraud postings are campaigns whose text breaks no section.
   - 48 legitimate postings were sent to review because §5 names an empty company profile.
@@ -84,6 +85,11 @@ TF-IDF (word 1–2, char 3–5) + metadata flags, logistic regression trained on
 
 **Latency note (local run).** A sleeping laptop paused the run overnight. I resumed it with a second process while the first one was still alive, so for the last ~160 postings 4 requests shared the GPU instead of 2. Labels are unaffected: a unique key allows one row per posting, and the model runs at temperature 0. Those latencies roughly doubled, though. Measured on the 239 postings labeled before the overlap (2 concurrent requests): **p50 26.7 s, p95 33.7 s**. The AUTO table above (29.9 s / 55.9 s) includes the overlap. The runner now holds a Postgres advisory lock, so a second process on the same run is refused.
 
+**Cost on this setup (local profile).** The API cost is $0, but GPU time is not free.
+- **Throughput.** A clean dev run (90 postings in 19.3 min, 2 concurrent requests) gives ~4.7 postings/min. So **1,000 postings take ~3.6 GPU-hours** on the laptop RTX 4060, about 0.5 kWh of electricity (a few cents).
+- **Renting the same serving setup in the cloud.** Ollama, 2 parallel requests and no batching on an A10G/L4 at ~$0.8–1.0/h would cost **~$3–3.6 per 1k postings**. That is more than the hosted cascade estimate ($1.88/1k, [DESIGN.md](DESIGN.md#4-cost)). One such GPU handles ~6,700 postings/day against the 200k/day target. Self-hosting only pays off with a batching server such as vLLM (DESIGN.md option C).
+- **Cross-check against hosted pricing.** The measured tokens per posting (1,737 input, 329 output) priced as Claude Haiku 5.5 tier 1 come to ~$0.34/1k uncached, or ~$0.23/1k with the ~1,150-token policy prompt cached. These are Qwen tokens, so the comparison is approximate.
+
 ## Error analysis (local profile, run 3)
 
 Under the headline treatment the local profile got 124 of 400 wrong: 31 missed fraud (FN) and 93 flagged legitimate postings (FP; 84 NEEDS_REVIEW, 9 VIOLATING). I sorted every error into one root cause by reading its section statuses and notes and checking the posting fields. Per-posting details are in [results/run-3-local/errors.md](results/run-3-local/errors.md).
@@ -126,10 +132,43 @@ What this says:
 
 Next actions:
 
-1. **Fix the model errors (52) without touching the eval set.** A generic prompt rule was tried on the dev sample only (see the next section). Its consistency half recovered the missed empty-profile fraud (recall +0.10). Its "only what the definition names" half made over-triggers worse, so it is not shipped. Next, enforce the consistency in the pipeline instead: when a NO_MATCH note names a posting field that is empty, re-ask once, as the evidence repair already does. Field names come from the posting schema, not the policy.
+1. **Fix the model errors (52) without touching the eval set.** Enforce status/note consistency in the pipeline: when a NO_MATCH note names a posting field that is empty, re-ask once, as the evidence repair already does. Field names come from the posting schema, not the policy. Any prompt change is validated on the dev sample only.
 2. **Take the empty-profile clause to the policy owner.** As written, it sends 19% of legitimate traffic to review, and at 4.8% prevalence only about 1 in 10 reviews is fraud. Changing it is a policy version, not code: for example, "§5 needs an empty profile *plus* one more indicator". Measure it with the dry run on dev before publishing.
 3. **Add a campaign signal.** Match company profile and description against confirmed fraud: exact hash first, near-duplicate (MinHash) next. This addresses 22 of 31 misses. Use it as a router signal and a reviewer hint. If it should also produce labels, add it to the policy as a section backed by a lookup tool, with the matched job id cited as evidence, so the label stays grounded in the policy.
 4. **Calibrate confidence** on dev labels (isotonic regression over section statuses, evidence counts, baseline p and tier agreement) instead of trusting the self-report.
+
+## Policy change demo (v1 → v2, local model)
+
+`python -m scripts.demo_policy_v2 --profile local` drives the whole change through the public API. The full output is in [results/demo-v2-local.txt](results/demo-v2-local.txt). The demo set is 11 dev-split postings: some with MLM wording, plus controls.
+
+1. Label the demo set under v1.
+2. Post `policies/recruitment_fraud_v2.yaml` as a draft. It adds **§6 Recruitment-based earnings (pyramid / MLM)**, outcome VIOLATING. The structural diff shows `added=['§6']`, and the prompt diff is exactly the three rendered §6 lines.
+3. Publish with `relabel=affected`. The planner picked `section_check`: every posting gets one single-section §6 question, and only those that come back MATCH or INSUFFICIENT get a full re-label under v2. The others keep their v1 section results.
+
+The API and worker containers were not rebuilt or restarted at any point. The change is data only.
+
+| job_id | title | v1 | v2 | v2 sections | §6 evidence (verbatim) |
+|---|---|---|---|---|---|
+| 1282 | Health Programs Specialist | ALLOWED | **VIOLATING** | §1, §6 | "We have an "Unlimited Multi-level Network Marketing Pay Structure" where each member gets paid a monthly…" |
+| 17512 | Use Your Spare Time to Start Earning More | NEEDS_REVIEW | **VIOLATING** | §6 | "This is your opportunity to make substantial profits using little more than your computer…" |
+| 4651 | Make Easy Money at Home | VIOLATING | VIOLATING | §4, §6 | "Each time you refer someone to the Instant Rewards Network you get paid a flat amount" |
+| 79 | 200K + Management Position… | VIOLATING | VIOLATING | §2, §4, §5, §6 | "YOU WILL EARN 40% OF THE GROSS PROFIT ON YOUR TEAMS FUNDED DEALS!" |
+| 5688 | Network Marketing | VIOLATING | VIOLATING | §1, §4, §6 | "Our company is based on 3 principles 1.Saving Money 2.Making Money 3.Managing Money." |
+| 5442 | Easy Money | VIOLATING | **NEEDS_REVIEW** | §4, §5 | — |
+| 17572, 17769 | Work From Home… | VIOLATING | VIOLATING | §4 | — |
+| 2340 | Internship (Customer Service) | NEEDS_REVIEW | NEEDS_REVIEW | §5 | — |
+| 6729, 11456 | Editorial internship · Skilled Glazer (controls) | ALLOWED | ALLOWED | — | — |
+
+**Reading.**
+
+- **§6 changes behavior where the new text says it should.**
+  - 1282 (a multi-level pay structure in the company profile) moves from ALLOWED to VIOLATING.
+  - 17512 moves from review to VIOLATING.
+  - Three postings that were already violating now also cite §6, with recruitment quotes.
+  - The controls do not move.
+- **Two flaws, consistent with the eval:**
+  - **Weak or doubled evidence.** 5688's §6 quote does not show recruitment-based earnings. 1282 also gets §1 (advance fee) on the same MLM quote. This is the same over-reading as in the error analysis.
+  - **5442 moved from VIOLATING to NEEDS_REVIEW, not because of §6.** Its §6 check triggered a full re-label. That re-run judged §6 NO_MATCH, but it also moved two unrelated sections (§4 MATCH → INSUFFICIENT, §5 INSUFFICIENT → MATCH). A full re-run of a small model can drift on sections the policy change did not touch. This is why the planner keeps v1 results wherever §6 does not apply. A stricter version would re-label only the new section and merge it into the stored results, so only changed sections can change.
 
 ## Prompt iteration on the dev sample (never the eval set)
 
@@ -141,23 +180,6 @@ One change was made before the eval run, based on 30 stratified dev-sample posti
 | v1: an absence (empty field the definition names) → INSUFFICIENT with a note | 0.67 | 0.60 | 0.63 | 20% | 1.00 / 0.30 |
 
 **Why the change.** In 5 of 10 fraud postings the model wrote "§5 NO_MATCH — no company profile provided". That contradicts §5's own definition. The model avoided MATCH because an empty field cannot be quoted. The fix is a generic evidence rule, so no section is named in the template. Under v1 it routes such postings to NEEDS_REVIEW, which is exactly what §5 yields on its own.
-
-### After the eval: a refinement tested on dev only (not shipped)
-
-The error analysis above points at two generic prompt fixes, so I tested them on the dev sample, never on the eval set. Setup: 90 stratified dev postings (30 fraud / 60 legitimate, seed 42), same model, both arms on the same postings. Arm A is the shipped prompt, the one that was evaluated. Arm B adds this paragraph after the absence rule:
-
-> Only what a definition explicitly names counts as an indicator for that section. A lack of extra detail, verification or anything else the definition does not name is not a partial indicator. Your status must agree with your note: a note saying the definition is not met goes with NO_MATCH, and a note naming an empty field that the definition names never goes with NO_MATCH.
-
-| Arm | Precision | Recall | F1 | NR rate | Absence not applied (FN) | Over-triggers on legitimate postings (§5 with a profile, §4, other) | Empty profile → review (policy as written) |
-|---|---|---|---|---|---|---|---|
-| A: shipped prompt | 0.51 | 0.70 | 0.59 | 39% | 1 | 9 | 11 |
-| B: + refinement | 0.48 | 0.80 | 0.60 | 47% | 0 | 15 | 11 |
-
-**Reading.** The consistency half works: no fraud posting with an empty profile was missed, and recall rose by 0.10. The "only what the definition names" half does not. Over-triggers went up, not down (§5 with a profile 6 → 8, §4 on ordinary pay 1 → 4). F1 is flat and the review load grows, and at n = 90 a difference of a few postings is within noise. So the refinement is **not shipped**, and the evaluated prompt stays in place (decision 18 in DESIGN.md). Two conclusions for the next actions:
-
-- **Enforce the status/note consistency in code, not in the prompt.** Re-ask once when a NO_MATCH note names an empty field.
-- **An 8B model does not drop the over-triggers when told to.** Fixing them needs a larger tier 2 (the cascade) or a narrower §5 definition, which is a policy change.
-
 ## Appendix — EDA (dev split)
 
 Token sizes feed the cost model and signal lifts set the router weights. Full tables: [results/eda.md](results/eda.md).

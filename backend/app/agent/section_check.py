@@ -1,8 +1,9 @@
-"""Single-section check, used by scoped re-labeling after a policy change (SPEC §7.4).
+"""Single-section check, used by scoped re-labeling after a policy change (DESIGN.md,
+"Re-labeling after a policy change").
 
 When a new version adds a section, most postings only need one cheap question — "does the
-new section match?" — not a
-full relabel. Postings that come back MATCH/INSUFFICIENT get the full pipeline.
+new section match?" — not a full relabel. Postings that come back MATCH/INSUFFICIENT get
+the full pipeline.
 """
 
 from __future__ import annotations

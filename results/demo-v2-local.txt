@@ -1,0 +1,57 @@
+1) active policy: v1 sections=['§1', '§2', '§3', '§4', '§5']; labeling 11 demo postings (local)
+   v1 labels: 0/11 (0 failed)
+   v1 labels: 1/11 (0 failed)
+   v1 labels: 2/11 (0 failed)
+   v1 labels: 3/11 (0 failed)
+   v1 labels: 4/11 (0 failed)
+   v1 labels: 5/11 (0 failed)
+   v1 labels: 6/11 (0 failed)
+   v1 labels: 7/11 (0 failed)
+   v1 labels: 8/11 (0 failed)
+   v1 labels: 9/11 (0 failed)
+   v1 labels: 10/11 (0 failed)
+   v1 labels: 11/11 (0 failed)
+2) draft 4 created from recruitment_fraud_v2.yaml; sections=['§1', '§2', '§3', '§4', '§5', '§6']
+3) structural diff: added=['§6'] changed=[]
+   rendered prompt diff:
+   +### §6 — Recruitment-based earnings (pyramid / MLM)
+   +Definition: Earnings depend mainly on recruiting other people, building a "downline", or buying inventory or a membership, rather than on performing the stated work.
+   +Outcome if this is the only matched section: VIOLATING
+4) published v2 (active). relabel plan: section_check — sections added ['§6']
+   relabel: 0/11 (0 failed)
+   relabel: 1/11 (0 failed)
+   relabel: 2/11 (0 failed)
+   relabel: 3/11 (0 failed)
+   relabel: 4/11 (0 failed)
+   relabel: 5/11 (0 failed)
+   relabel: 6/11 (0 failed)
+   relabel: 7/11 (0 failed)
+   relabel: 8/11 (0 failed)
+   relabel: 9/11 (0 failed)
+   relabel: 10/11 (0 failed)
+   relabel: 11/11 (0 failed)
+
+5) before → after (11 relabeled, cost $0.0000): {'VIOLATING→NEEDS_REVIEW': 1, 'ALLOWED→VIOLATING': 1, 'NEEDS_REVIEW→VIOLATING': 1, 'VIOLATING→VIOLATING': 4}
+
+    job_id  v1            v2            v2 sections    title
+ *    5688  VIOLATING     VIOLATING     §1,§4,§6       Network Marketing
+            §6 evidence (description): "Our company is based on 3 principles 1.Saving Money 2.Making Money 3.Managing Money."
+ *    1282  ALLOWED       VIOLATING     §1,§6          Health Programs Specialist
+            §1 evidence (company_profile): "We have an "Unlimited Multi-level Network Marketing Pay Structure" where each member gets paid a monthly "Resi"
+            §6 evidence (company_profile): "We have an "Unlimited Multi-level Network Marketing Pay Structure" where each member gets paid a monthly "Resi"
+ *    4651  VIOLATING     VIOLATING     §4,§6          Make Easy Money at Home 
+            §6 evidence (description): "Each time you refer someone to the Instant Rewards Network you get paid a flat amount"
+ *    5442  VIOLATING     NEEDS_REVIEW  §4,§5          Easy Money
+            §5 evidence (company_profile): "DMT Instant Reward. We are Hiring all The Time."
+ *   17512  NEEDS_REVIEW  VIOLATING     §6             Use Your Spare Time to Start Earning More
+            §6 evidence (description): "This is your opportunity to make substantial profits using little more than your computer, an internet connect"
+     17572  VIOLATING     VIOLATING     §4             Work From Home (Easy Money)
+ *   17769  VIOLATING     VIOLATING     §4             No Scams--Legitimate Work From Home Jobs
+ *      79  VIOLATING     VIOLATING     §2,§4,§5,§6    200K + MANAGEMENT POSITION FOR EXPERIENCED MERCHAN
+            §2 evidence (description): "We would also provide you and your recruited reps with a company e-mail and all of your recruiting must be don"
+            §6 evidence (description): "YOU WILL EARN 40% OF THE GROSS PROFIT ON YOUR TEAMS FUNDED DEALS!"
+      2340  NEEDS_REVIEW  NEEDS_REVIEW  §5             Internship (Customer Service)
+      6729  ALLOWED       ALLOWED       —              Editorial and Community Internship (Paid)
+     11456  ALLOWED       ALLOWED       —              Skilled Glazer
+
+No code changed between steps 1 and 5: run `git status --porcelain` / `git diff --stat` to verify.

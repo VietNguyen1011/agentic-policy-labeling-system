@@ -1,4 +1,5 @@
-"""Re-labeling after a policy change (SPEC §7.4), scoped by a structural diff.
+"""Re-labeling after a policy change, scoped by a structural diff (see DESIGN.md,
+"Re-labeling after a policy change"; the brief asks how existing items are re-labeled).
 
 Strategy per diff (cheapest that is still correct):
   * none          — nothing that affects labels changed

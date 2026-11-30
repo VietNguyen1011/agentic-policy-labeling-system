@@ -1,6 +1,6 @@
 """Runs the agent for one posting and persists the result. Called by the Celery task.
 
-Flow (SPEC §8.2): idempotency check -> PENDING row -> pipeline.label (outside any DB
+Flow: idempotency check -> PENDING row -> pipeline.label (outside any DB
 transaction: LLM calls are slow) -> write DONE/FAILED -> bump run counters -> DLQ on failure.
 """
 
